@@ -38,12 +38,8 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
 
-      - name: 配置 Android SDK 环境
-        uses: android-actions/setup-android@v3
-
       - name: 修复 Kotlin 依赖冲突
         run: |
-          # 直接向 app/build.gradle 追加强制版本代码
           cat << 'EOF' >> android/app/build.gradle
           
           configurations.all {
