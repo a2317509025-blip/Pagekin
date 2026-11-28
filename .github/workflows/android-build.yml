@@ -19,16 +19,11 @@ jobs:
 
       - name: 安装依赖并构建 Web 资源
         run: |
-          # 使用 legacy-peer-deps 防止原项目依赖冲突导致安装失败
           npm install --legacy-peer-deps --no-audit --no-fund
-          # 安装 Capacitor 核心依赖
           npm install @capacitor/core @capacitor/cli @capacitor/android --save-dev --legacy-peer-deps --no-audit --no-fund
-          # 尝试构建原项目资源（如果报错不中断，继续往下走）
           npm run build || true
-          # 兜底：如果构建后没有生成 www 目录，强行建一个并放入测试页面，防止 Capacitor 报错
           mkdir -p www
           echo "<h1>Pagekin Mobile 构建成功！</h1>" > www/index.html
-          # 初始化 Capacitor 配置
           npx cap init Pagekin com.pagekin.app --web-dir=www
 
       - name: 添加并同步 Android 工程
@@ -43,11 +38,28 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
 
+      - name: 配置 Android SDK 环境
+        uses: android-actions/setup-android@v3
+
+      - name: 修复 Kotlin 依赖冲突
+        run: |
+          # 直接向 app/build.gradle 追加强制版本代码
+          cat << 'EOF' >> android/app/build.gradle
+          
+          configurations.all {
+              resolutionStrategy {
+                  force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
+                  force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+                  force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
+              }
+          }
+          EOF
+
       - name: 构建 Debug APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --stacktrace -Dorg.gradle.jvmargs="-Xmx2048m"
 
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v4
