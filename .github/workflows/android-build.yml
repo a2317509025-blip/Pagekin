@@ -15,15 +15,25 @@ jobs:
       - name: 配置 Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: 安装依赖并构建 Web 资源
         run: |
+          # 忽略 electron 的下载，加速安装
+          export ELECTRON_SKIP_BINARY_DOWNLOAD=1
           npm install --legacy-peer-deps --no-audit --no-fund
           npm install @capacitor/core @capacitor/cli @capacitor/android --save-dev --legacy-peer-deps --no-audit --no-fund
-          npm run build || true
-          mkdir -p www
-          echo "<h1>Pagekin Mobile 构建成功！</h1>" > www/index.html
+          
+          # 暴力调用 vite 构建，强行输出到 www 目录
+          # 前面加 || true 意思是即使报错也继续往下走，方便我们看报错
+          npx vite build --outDir www --emptyOutDir || true
+          
+          # 兜底：如果构建失败，塞一个带错误提示的页面
+          if [ ! -f "www/index.html" ]; then
+            mkdir -p www
+            echo "<h1>Vite 构建失败，请检查日志</h1>" > www/index.html
+          fi
+          
           npx cap init Pagekin com.pagekin.app --web-dir=www
 
       - name: 添加并同步 Android 工程
